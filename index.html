@@ -232,7 +232,8 @@ function markQ(q){const d=okQ(q),in_=judged&&last&&q.after<=last.reach;q.el.clas
 // ---------- 比對 ----------
 const DIG='零一二三四五六七八九';
 function toks(s){return [...s].map(c=>/\d/.test(c)?DIG[c]:c).filter(han).map(c=>{const v=[c,...(S.get(c)||[])];return{v,z:[...new Set(v.flatMap(x=>R.get(x)||[]))]}})}
-function score(r,t){if(r.v.includes(t.ch)||r.z.includes(t.z))return 3;const b=bare(t.z);if(r.z.some(z=>bare(z)==b))return 2;const f=fuzzy(t.z);return r.z.some(z=>fuzzy(z)==f)?1:-2}
+function score(r,t){if(r.v.includes(t.ch)||r.z.includes(t.z))return 3;const b=bare(t.z);if(r.z.some(z=>bare(z)==b))return 3; // 只差聲調算對：辨識結果的聲調是模型猜的，不是孩子念的
+  const f=fuzzy(t.z);return r.z.some(z=>fuzzy(z)==f)?1:-2}
 function align(rs,N){ // 念到的字 × 文章的字，找最佳對應；重念、漏念、多念都容許
   const M=rs.length,W=N+1,D=new Float32Array((M+1)*W),B=new Uint8Array((M+1)*W);
   for(let j=1;j<=N;j++){D[j]=-.5*j;B[j]=2}
