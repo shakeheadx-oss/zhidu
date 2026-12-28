@@ -196,7 +196,7 @@ const PAGE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 const gs=OP||BR||window.google?.script?.run,MK=typeof MOCK=='undefined'?null:MOCK;let key=null,KID=null;const API=typeof APIID=='string'?APIID:'',WEB=!gs&&(!!API||!!MK);
 if(!gs&&!MK){const m=/^#([0-9a-z]{20,80})\.([\w-]{20,})$/i.exec(location.hash);if(m){key=[m[1],m[2]];try{sessionStorage.setItem('zhidu.key',JSON.stringify(key))}catch{}try{history.replaceState(null,'',location.pathname+location.search)}catch{}}else try{key=JSON.parse(sessionStorage.getItem('zhidu.key'))}catch{}}
 const api=async(f,...a)=>{if(BR)return BR(f,a);if(gs)return new Promise((ok,no)=>{if(OP)setTimeout(()=>no('timeout'),25000);try{(OP||window).google.script.run.withSuccessHandler(ok).withFailureHandler(no)[f](...a)}catch(e){no(e)}});if(MK)return MK[f](...a);
-  const dep=key?.[1]||API;if(!dep)return{error:'login'};let b={t:key?.[0],f,a};if(KID){b.p=KID.p;b.c=[KID.cls,KID.seat];if(f=='saveResult')b.f='kidSave'}else if(f!='getDay'&&f!='roster'&&f!='kidInit'&&!key)return{error:'login'};
+  const dep=key?.[1]||API;if(!dep)return{error:'login'};let b={t:key?.[0],f,a};if(f=='roster')b.p=a[0];if(KID){b.p=KID.p;b.c=[KID.cls,KID.seat];if(f=='saveResult')b.f='kidSave'}else if(f!='getDay'&&f!='roster'&&f!='kidInit'&&!key)return{error:'login'};
   const r=await fetch(`https://script.google.com/macros/s/${dep}/exec`,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)});if(!r.ok)throw r.status;return r.json()};
 addEventListener('hashchange',()=>{if(!gs&&!MK&&location.hash.length>40)location.reload()});
 // ---------- 文章 ----------
