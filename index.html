@@ -124,6 +124,7 @@ body.run header,body.run #tools,body.run details{display:none}body.run main{padd
 .q.w .t{position:relative;display:flex;align-items:center;justify-content:center;font:700 13px/1 var(--ui);color:#6b4300;background:linear-gradient(90deg,var(--finger) calc(var(--w,0)*100%),#fbe6cc 0);margin-inline:2px;border-radius:6px;transition:none}
 .q.done .t{background:var(--accent);color:#fff}.q.short .t{background:#fdeeeb;color:var(--bad)}
 .q.flat .g{color:var(--bad);background:#fdeeeb}
+.warn{color:var(--bad)!important;font-weight:700}
 .key{display:flex;gap:6px 18px;flex-wrap:wrap;margin:16px 0 0;font-size:14px;color:var(--muted)}.key b{font-weight:700}
 </style>
 <section id="stage"><h2 id="title"></h2><div id="les" hidden><p id="lw"></p></div><div id="text"></div>
@@ -322,7 +323,7 @@ async function pitch(me){if(hosted||!$('pit').checked||!navigator.mediaDevices)r
 // ---------- 流程 ----------
 function idle(){if(run)return;$('go').textContent='開始練習';$('go').className='btn go';$('go').disabled=false;$('heard').textContent=canHear()?'按開始，手指放在第一個字下面':'先按上面的「看示範」，看看怎麼練';$('st').textContent=canHear()?'準備好了嗎？':'這裡不能收音，可以只練手指';
   for(const x of $('tools').querySelectorAll('button,select,input'))x.disabled=false;$('demo').disabled=false;$('stage').classList.remove('run');document.body.classList.remove('run')}
-function start(demo){stopTalk();judged=false;$('res').hidden=true;T.forEach(t=>{t.s='';t.f=null;t.rt=null;t.off=false});Q.forEach(q=>{q.dw=0;q.rise=null;q.in=null;markQ(q)});const t0=performance.now();
+function start(demo){stopTalk();judged=false;$('res').hidden=true;$('sv').textContent='';T.forEach(t=>{t.s='';t.f=null;t.rt=null;t.off=false});Q.forEach(q=>{q.dw=0;q.rise=null;q.in=null;markQ(q)});const t0=performance.now();
   run={demo,now:()=>performance.now()-t0,fi:-1,max:-1,log:[],rs:[],rt:[],last:0,fin:'',high:0,raf:0,mic:false,say:''};
   for(const x of $('tools').querySelectorAll('button,select,input'))x.disabled=true;$('demo').disabled=true;$('stage').classList.add('run');document.body.classList.add('run');$('go').textContent='完成';$('go').className='btn go stop';$('heard').textContent='';
   paint();measure();say(demo?'示範中：手指和聲音一起走':'正在打開麥克風…');if(!demo)listen()
@@ -338,13 +339,13 @@ function judge(r){
   let fast=0,slow=0;for(const t of M){const d=fAt(t.rt-L)-t.i;t.off=t.f==null||Math.abs(d)>2;if(t.off){if(d>2)fast++;else slow++}}
   if(voice)T.forEach(t=>{if(t.i<=reach&&!t.s)t.s='miss'});
   judged=true;last={reach,voice,fast,slow,sec:Math.max(1,r.now()/1000-Q.reduce((a,q)=>a+q.dw,0)),demo:r.demo};Q.forEach(markQ);
-  const sum=r.demo?null:pack();
+  const done_=reach>=T.length-1,sum=r.demo||!done_?null:pack();
   paint();report();if(sum)send(sum);$('res').scrollIntoView({block:'start',behavior:'smooth'})}
 function stats(){const A=T.slice(0,last.reach+1),ok=A.filter(t=>t.s=='ok').length,m=A.filter(t=>t.s=='ok'||t.s=='near'),pct=(a,b)=>b?Math.round(a/b*100):0;
   return{q:Q.filter(q=>q.after<=last.reach),n:A.length,ok,fin:pct(A.filter(t=>t.f!=null).length,A.length),sync:pct(m.filter(t=>!t.off).length,m.length),cpm:Math.round(m.length/last.sec*60),bad:A.filter(t=>t.s=='near'||t.s=='miss')}}
 const again=()=>{const s=stats();return[...new Set([...s.bad.map(t=>t.sent),...s.q.filter(q=>!okQ(q)||q.rise===false).map(q=>q.sent)])].sort((a,b)=>a-b)};
 function report(){const s=stats(),pk=s.q.filter(okQ).length,aq=s.q.filter(ask),all_=last.reach==T.length-1;
-  $('rt').textContent=last.demo?'示範結果':all_?'整篇讀完了！':`讀到第 ${s.n} 個字（全文 ${T.length} 字）`;
+  $('rt').textContent=last.demo?'示範結果':all_?'整篇讀完了！':`讀到第 ${s.n} 個字（全文 ${T.length} 字），還沒讀完，這次不會送出成績`;
   $('rs').textContent=!last.voice?'這次沒有收到聲音。請老師看看麥克風有沒有開。':s.sync>=85&&pk<s.q.length*.8?'看到標點要停一下：逗號一秒，句號和問號兩秒。':s.sync>=85&&aq.some(q=>q.rise===false)?'問句的最後，聲音要往上揚。':s.sync>=85&&!s.bad.length?'字字清楚，手指和聲音也走在一起。':last.fast>last.slow&&s.sync<85?'手指走得比聲音快，等聲音念完再往前滑。':s.sync<85?'聲音走得比手指快，念到哪裡，手指就滑到哪裡。':'手指和聲音走在一起。把下面的字再練熟一點。';
   const N=[[s.fin+'%','手指滑到的字']];if(last.voice)N.unshift([s.ok+' / '+s.n,'念對的字'],[s.sync+'%','手指和聲音同步'],[s.cpm,'每分鐘字數']);
   if(s.q.length)N.push([pk+' / '+s.q.length,'標點停夠秒數']);if(aq.length)N.push(aq.some(q=>q.rise==null)?['請老師聽','問句尾音']:[aq.filter(q=>q.rise).length+' / '+aq.length,'問句尾音上揚']);
@@ -380,7 +381,8 @@ $('again').onclick=()=>{const g=again(),b=g.map(sentence).join('\n');temp={id:'t
 $('close').onclick=()=>{$('res').hidden=true};
 $('art').onchange=e=>openArt(e.target.value);$('src').onchange=e=>openArt(listOf(e.target.value)[0].id);$('mode').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;save('mode',m);draw();if(judged&&!$('res').hidden)report()}};
 $('size').oninput=e=>{fs=+e.target.value;save('fs',fs);document.documentElement.style.setProperty('--fs',fs+'px')};
-$('go').onclick=()=>run?finish():start(false);$('demo').onclick=demo;
+const reachOf=r=>{let x=r.max;T.forEach(t=>{if(t.s&&t.s!='miss')x=Math.max(x,t.i)});return x};
+$('go').onclick=()=>{if(!run)return start(false);if(!run.demo&&!run.done){if(run.rs.length)match();const n=reachOf(run);if(n<T.length-1){const left=T.length-1-n;$('heard').textContent=`還沒讀完喔！還有 ${left} 個字，手指要滑到最後一個字。`;$('heard').classList.add('warn');setTimeout(()=>$('heard').classList.remove('warn'),2500);return}}finish()};$('demo').onclick=demo;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&!run.demo)finish()});
 // ---------- 登入 ----------
 // 帳號由 Google 判斷；第一次輸入姓名，之後自動認得
