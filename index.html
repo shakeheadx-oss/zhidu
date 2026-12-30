@@ -125,6 +125,7 @@ body.run header,body.run #tools,body.run details{display:none}body.run main{padd
 .q.done .t{background:var(--accent);color:#fff}.q.short .t{background:#fdeeeb;color:var(--bad)}
 .q.flat .g{color:var(--bad);background:#fdeeeb}
 .warn{color:var(--bad)!important;font-weight:700}
+.one a.au{color:var(--accent);font-weight:700;text-decoration:underline}
 .key{display:flex;gap:6px 18px;flex-wrap:wrap;margin:16px 0 0;font-size:14px;color:var(--muted)}.key b{font-weight:700}
 </style>
 <section id="stage"><h2 id="title"></h2><div id="les" hidden><p id="lw"></p></div><div id="text"></div>
@@ -197,7 +198,7 @@ const PAGE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 const gs=OP||BR||window.google?.script?.run,MK=typeof MOCK=='undefined'?null:MOCK;let key=null,KID=null;const API=typeof APIID=='string'?APIID:'',WEB=!gs&&(!!API||!!MK);
 if(!gs&&!MK){const m=/^#([0-9a-z]{20,80})\.([\w-]{20,})$/i.exec(location.hash);if(m){key=[m[1],m[2]];try{sessionStorage.setItem('zhidu.key',JSON.stringify(key))}catch{}try{history.replaceState(null,'',location.pathname+location.search)}catch{}}else try{key=JSON.parse(sessionStorage.getItem('zhidu.key'))}catch{}}
 const api=async(f,...a)=>{if(BR)return BR(f,a);if(gs)return new Promise((ok,no)=>{if(OP)setTimeout(()=>no('timeout'),25000);try{(OP||window).google.script.run.withSuccessHandler(ok).withFailureHandler(no)[f](...a)}catch(e){no(e)}});if(MK)return MK[f](...a);
-  const dep=key?.[1]||API;if(!dep)return{error:'login'};let b={t:key?.[0],f,a};if(f=='roster')b.p=a[0];if(KID){b.p=KID.p;b.c=[KID.cls,KID.seat];if(f=='saveResult')b.f='kidSave'}else if(f!='getDay'&&f!='roster'&&f!='kidInit'&&!key)return{error:'login'};
+  const dep=key?.[1]||API;if(!dep)return{error:'login'};let b={t:key?.[0],f,a};if(f=='roster')b.p=a[0];if(KID){b.p=KID.p;b.c=[KID.cls,KID.seat];if(f=='saveResult')b.f='kidSave';if(f=='audio')b.f='kidAudio'}else if(f!='getDay'&&f!='roster'&&f!='kidInit'&&!key)return{error:'login'};if(f=='audio'&&gs)return{error:'bad'};
   const r=await fetch(`https://script.google.com/macros/s/${dep}/exec`,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)});if(!r.ok)throw r.status;return r.json()};
 addEventListener('hashchange',()=>{if(!gs&&!MK&&location.hash.length>40)location.reload()});
 // ---------- 文章 ----------
@@ -297,7 +298,7 @@ function listen(){run.mic=true;
   if(hosted){if(!dict)return noMic('x');dict.start({language:dlang}).catch(e=>{if(run&&e.code!='stopped')noMic(e.code)});return}
   if(!SR)return noMic('x');const me=run;
   const begin=()=>{const r=rec=new SR();r.lang='zh-TW';r.continuous=true;r.interimResults=true;let mine='';
-    r.onstart=()=>{if(run!=me)return;say('正在聽，開始念吧');if(!me.pt){me.pt=1;pitch(me)}}; // 先取得語音辨識的許可，再開音高分析，避免兩個詢問互搶
+    r.onstart=()=>{if(run!=me)return;say('正在聽，開始念吧');if(!me.pt){me.pt=1;pitch(me);if(!MK||WEB)tape(me)}}; // 先取得語音辨識的許可，再開音高分析，避免兩個詢問互搶
     r.onresult=e=>{if(run!=me)return;const a=[];for(const x of e.results){const s=x[0].transcript.trim();if(a.length&&s.startsWith(a.at(-1)))a.pop();a.push(s)}mine=a.join('');hear(me.fin+mine)}; // Android 會重複送出累積結果
     r.onerror=e=>{if(run==me&&!['no-speech','aborted'].includes(e.error)){me.dead=true;noMic(e.error)}};
     r.onend=()=>{me.fin+=mine;mine='';if(me.ending)me.ending();else if(run==me&&!me.dead)setTimeout(()=>{if(run==me)try{begin()}catch{}},150)};
@@ -320,6 +321,17 @@ async function pitch(me){if(hosted||!$('pit').checked||!navigator.mediaDevices)r
   try{const st=await navigator.mediaDevices.getUserMedia({audio:true});if(run!==me||me.done){st.getTracks().forEach(t=>t.stop());return}
     const ac=new AudioContext(),an=ac.createAnalyser();an.fftSize=2048;ac.createMediaStreamSource(st).connect(an);const b=new Float32Array(2048);me.f0=[];
     const iv=setInterval(()=>{an.getFloatTimeDomainData(b);me.f0.push([me.now(),f0of(b,ac.sampleRate)])},40);me.quiet=()=>{clearInterval(iv);st.getTracks().forEach(t=>t.stop());ac.close()}}catch{}}
+// ---------- 錄音：讀完整篇才上傳到學校雲端硬碟 ----------
+async function tape(me){if(!window.MediaRecorder||!navigator.mediaDevices||me.demo)return;
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});if(run!==me||me.done){st.getTracks().forEach(t=>t.stop());return}
+    const ty=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
+    const mr=new MediaRecorder(st,ty?{mimeType:ty,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000}),ch=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};mr.start(1000);
+    me.tape=()=>new Promise(f=>{const end=()=>{st.getTracks().forEach(t=>t.stop());f(ch.length?new Blob(ch,{type:(mr.mimeType||ty||'audio/webm')}):null)};if(mr.state=='inactive')return end();mr.onstop=end;try{mr.stop()}catch{end()}setTimeout(end,3000)})}catch{}}
+let aud=[],upping=false;
+const b64=b=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]||'');f.onerror=no;f.readAsDataURL(b)});
+async function upAudio(){if(upping||!aud.length||MK)return;upping=true;
+  try{while(aud.length){const x=aud[0];const r=await api('audio',{id:x.id,type:x.blob.type,b64:await b64(x.blob)});if(r.error&&r.error!='norecord'&&r.error!='bad')throw r.error;aud.shift();if(!r.error)$('sv').textContent=($('sv').textContent||'').replace(/(錄音.*)?$/,'錄音也存好了。')}}
+  catch{$('sv').append(el('span','','　錄音還沒傳上去，下次送成績時會再試。'))}upping=false}
 // ---------- 流程 ----------
 function idle(){if(run)return;$('go').textContent='開始練習';$('go').className='btn go';$('go').disabled=false;$('heard').textContent=canHear()?'按開始，手指放在第一個字下面':'先按上面的「看示範」，看看怎麼練';$('st').textContent=canHear()?'準備好了嗎？':'這裡不能收音，可以只練手指';
   for(const x of $('tools').querySelectorAll('button,select,input'))x.disabled=false;$('demo').disabled=false;$('stage').classList.remove('run');document.body.classList.remove('run')}
@@ -328,7 +340,7 @@ function start(demo){stopTalk();judged=false;$('res').hidden=true;$('sv').textCo
   for(const x of $('tools').querySelectorAll('button,select,input'))x.disabled=true;$('demo').disabled=true;$('stage').classList.add('run');document.body.classList.add('run');$('go').textContent='完成';$('go').className='btn go stop';$('heard').textContent='';
   paint();measure();say(demo?'示範中：手指和聲音一起走':'正在打開麥克風…');if(!demo)listen()
   const b=$('stage').getBoundingClientRect();if(b.top<0||b.top>innerHeight*.4)scrollBy({top:b.top-12,behavior:'smooth'})}
-async function finish(){const r=run;if(!r||r.done)return;r.done=true;r.quiet?.();if(r.f0)for(const q of Q)if(ask(q)&&q.in!=null&&q.rise==null)q.rise=tail(r.f0,q.in);$('go').disabled=true;r.demo||say('正在整理結果…');await hush(r);
+async function finish(){const r=run;if(!r||r.done)return;r.done=true;r.quiet?.();if(r.f0)for(const q of Q)if(ask(q)&&q.in!=null&&q.rise==null)q.rise=tail(r.f0,q.in);$('go').disabled=true;r.demo||say('正在整理結果…');const tp=r.tape?r.tape():null;await hush(r);r.blob=tp?await tp:null;
   if(r.rs.length)match();run=null;down=false;judge(r);idle()}
 function judge(r){
   let reach=r.max;T.forEach(t=>{if(t.s)reach=Math.max(reach,t.i)});
@@ -340,7 +352,7 @@ function judge(r){
   if(voice)T.forEach(t=>{if(t.i<=reach&&!t.s)t.s='miss'});
   judged=true;last={reach,voice,fast,slow,sec:Math.max(1,r.now()/1000-Q.reduce((a,q)=>a+q.dw,0)),demo:r.demo};Q.forEach(markQ);
   const done_=reach>=T.length-1,sum=r.demo||!done_?null:pack();
-  paint();report();if(sum)send(sum);$('res').scrollIntoView({block:'start',behavior:'smooth'})}
+  if(sum&&r.blob&&r.blob.size>800)aud.push({id:sum.id,blob:r.blob});paint();report();if(sum)send(sum);$('res').scrollIntoView({block:'start',behavior:'smooth'})}
 function stats(){const A=T.slice(0,last.reach+1),ok=A.filter(t=>t.s=='ok').length,m=A.filter(t=>t.s=='ok'||t.s=='near'),pct=(a,b)=>b?Math.round(a/b*100):0;
   return{q:Q.filter(q=>q.after<=last.reach),n:A.length,ok,fin:pct(A.filter(t=>t.f!=null).length,A.length),sync:pct(m.filter(t=>!t.off).length,m.length),cpm:Math.round(m.length/last.sec*60),bad:A.filter(t=>t.s=='near'||t.s=='miss')}}
 const again=()=>{const s=stats();return[...new Set([...s.bad.map(t=>t.sent),...s.q.filter(q=>!okQ(q)||q.rise===false).map(q=>q.sent)])].sort((a,b)=>a-b)};
@@ -359,7 +371,7 @@ function pack(){const s=stats(),aq=s.q.filter(ask),a=cur;return{id:Date.now().to
 // 成績送到伺服器；失敗就留著，可以再送
 let wait=[],sending=false,trial=false,teacher=false;
 async function send(d){if(d)wait.push(d);save(wk_(),wait);if(sending)return;sending=true;const v=$('sv');v.replaceChildren('正在記錄成績…');
-  try{while(wait.length){const r=await api('saveResult',wait[0]);if(r.error)throw r.error;wait.shift();save(wk_(),wait);hist=r.history;history_();trial=r.trial}v.textContent=trial?'老師試用，這次成績不記錄。':'成績記錄好了。'}
+  try{while(wait.length){const r=await api('saveResult',wait[0]);if(r.error)throw r.error;wait.shift();save(wk_(),wait);hist=r.history;history_();trial=r.trial}v.textContent=trial?'老師試用，這次成績不記錄。':'成績記錄好了。';if(trial)aud=[];else upAudio()}
   catch(e){const b=el('button','btn','再送一次');b.onclick=()=>send();v.replaceChildren((OP||BR)&&window.opener?.closed?'登入網頁被關掉了。請重新打開登入網頁、按「開始練習」，成績會自動補送。　':e=='login'?'登入時間到了。請回到登入網頁，再按一次「開始練習」，成績會自動補送。　':'成績還沒送出去，請檢查網路。　',b)}
   sending=false}
 async function demo(){temp={id:'demo',from:srcOf(cur),title:'示範：標點停一停',body:'下雨了，小青蛙在唱歌。你聽到了嗎？'};openArt('demo');start(true);const me=run,nap=ms=>new Promise(f=>setTimeout(f,ms));let txt='',v=0;
@@ -461,7 +473,7 @@ function look(){$('vb').hidden=false;$('vd').value=V.day;$('vd').max=V.today;$('
   const cell=(l,t,k='')=>{const e=el('span','v '+k,t);e.dataset.l=l;return e},hd=el('div','hd');hd.append(...['學生','次數','練習的課','最佳正確率','同步率','標點停夠','練習時間','最後'].map(t=>el('span','',t)));
   $('vl').hidden=!did.length;$('vl').replaceChildren(hd,...did.map(d=>{const e=el('details'),m=el('summary'),w=el('span');w.append(el('b','',d.s.name),el('small','',[d.s.cls||'還沒填班級',d.s.seat&&d.s.seat+' 號'].filter(Boolean).join(' ')));
     m.append(w,cell('次數',d.r.length),el('span','',[...new Set(d.r.map(less))].join('、')),cell('最佳正確率',d.acc==null?'沒聲音':pc(d.acc),d.acc!=null&&d.acc<80?'low':''),cell('同步率',pc(d.sync),d.sync!=null&&d.sync<70?'low':''),cell('標點停夠',d.q?`${d.p}/${d.q}`:'—'),cell('練習時間',mins(d.sec)),cell('最後',d.r[0].at));
-    e.append(m,...d.r.map(r=>{const x=el('div','one');x.append(el('span','',r.at),el('b','',less(r)),el('span','',`讀到 ${r.rd}/${r.all} 字`),...(r.voice?[el('span','',`念對 ${r.ok}/${r.rd}（${r.acc}%）`),el('span','',`同步 ${r.sync}%`),el('span','',`每分鐘 ${r.cpm} 字`)]:[el('span','','只有手指，沒收到聲音')]),...(r.q?[el('span','',`標點 ${r.p}/${r.q}`)]:[]),...(r.rise?[el('span','',`問句尾音 ${r.rise}`)]:[]),...(r.voice&&r.bad?[el('span','bad','再練：'+r.bad)]:[]));return x}));return e}));
+    e.append(m,...d.r.map(r=>{const x=el('div','one');x.append(el('span','',r.at),el('b','',less(r)),el('span','',`讀到 ${r.rd}/${r.all} 字`),...(r.voice?[el('span','',`念對 ${r.ok}/${r.rd}（${r.acc}%）`),el('span','',`同步 ${r.sync}%`),el('span','',`每分鐘 ${r.cpm} 字`)]:[el('span','','只有手指，沒收到聲音')]),...(r.q?[el('span','',`標點 ${r.p}/${r.q}`)]:[]),...(r.rise?[el('span','',`問句尾音 ${r.rise}`)]:[]),...(r.voice&&r.bad?[el('span','bad','再練：'+r.bad)]:[]),...(/^https:\/\/drive\.google\.com\//.test(r.au||'')?[(()=>{const l=el('a','au','聽錄音');l.href=r.au;l.target='_blank';l.rel='noopener';return l})()]:[]));return x}));return e}));
   $('vz').hidden=!no.length;$('vzh').textContent=`還沒練習（${no.length} 人）`;$('vzl').replaceChildren(...no.map(s=>el('span','',[c=='*'?s.cls:'',s.seat&&s.seat+' 號',s.name].filter(Boolean).join(' ')+(s.bound||WEB?'':'（還沒登入過）'))))}
 $('vp').onclick=()=>V&&day(shift(V.day,-1));$('vn').onclick=()=>V&&day(shift(V.day,1));$('vt').onclick=()=>day();$('vr').onclick=()=>day(V?.day);$('vd').onchange=e=>e.target.value&&day(e.target.value);
 $('vc').onchange=e=>{save('vc',e.target.value);look()};$('vsort').onchange=look;
